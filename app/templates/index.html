@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GreeningAll — Цифровое озеленение городов</title>
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+</head>
+<body>
+
+  <header>
+    <h1>GreeningAll</h1>
+    <nav>
+      <a href="#upload">Попробовать</a>
+      <a href="#features">Возможности</a>
+      <a href="#pricing">Тарифы</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-text">
+      <h2>Цифровое озеленение городов</h2>
+      <p>GreeningAll помогает выявлять участки с недостатком растительности и подсказывает, какие растения лучше посадить для улучшения экологии и климата города.</p>
+      <a href="#upload" class="btn">Попробовать сейчас</a>
+    </div>
+    <img src="{{ url_for('static', filename='images/sample.jpg') }}" alt="GreeningAll Image">
+  </section>
+
+  <!-- ======= Секция выбора участка ======= -->
+  <section id="upload" class="upload-section">
+    <h2>Выберите участок на карте</h2>
+    <p>Кликните на карту, чтобы выделить квадрат 100×100 м для анализа.</p>
+
+    <div id="map" style="height:500px; border-radius:12px; margin-top:20px;"></div>
+
+    <button id="analyzeBtn" class="btn" style="margin-top:20px;">Анализировать участок</button>
+
+    <div id="loading" style="display:none; margin-top:18px;">⏳ Анализируем участок...</div>
+    <div id="classButtons" style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;"></div>
+    <div id="resultGallery" style="margin-top:18px;"></div>
+    <div id="resultMessage" style="margin-top:12px; color:#b00020;"></div>
+  </section>
+
+  <section id="features">
+    <h2>Возможности GreeningAll</h2>
+    <div class="features">
+      <div class="card">
+        <h3>🌳 Выявление зон без зелени</h3>
+        <p>Платформа показывает, какие участки требуют озеленения на основе спутниковых снимков.</p>
+      </div>
+      <div class="card">
+        <h3>⚡ Быстрый анализ</h3>
+        <p>Результаты анализа доступны за считанные секунды после выбора участка на карте.</p>
+      </div>
+      <div class="card">
+        <h3>📊 Рекомендации по растениям</h3>
+        <p>На основе свойств почвы и климата сервис подбирает подходящие виды растений для каждого участка.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <h2>Тарифы</h2>
+    <div class="pricing">
+      <div class="price">
+        <h4>Частные пользователи</h4>
+        <strong>$10 / мес</strong>
+        <p>До 100 участков, визуализация на карте, простые рекомендации по озеленению.</p>
+      </div>
+      <div class="price">
+        <h4>Организации</h4>
+        <strong>$49 / мес</strong>
+        <p>До 500 участков, подробные отчёты, интеграция с картой города.</p>
+      </div>
+      <div class="price">
+        <h4>Школы и университеты</h4>
+        <strong>$149 / год</strong>
+        <p>Безлимитное количество участков, обучающие материалы и статистика по регионам.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    © 2025 GreeningAll. Сделано с ❤️ в Астане.  
+    <br> Связаться: <a href="mailto:greeningall.project@gmail.com">greeningall.project@gmail.com</a>
+  </footer>
+
+  <!-- JS -->
+  <script>
+  // ====== Инициализация карты ======
+  const map = L.map('map').setView([51.1694, 71.4491], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  let rectangle;
+  let selectedCoords;
+
+  map.on('click', function(e) {
+      const lat = e.latlng.lat;
+      const lng = e.latlng.lng;
+
+      if(rectangle) map.removeLayer(rectangle);
+
+      const delta = 0.0009; // ~100м
+      rectangle = L.rectangle([
+          [lat - delta, lng - delta],
+          [lat + delta, lng + delta]
+      ], {color: "#0077ff", weight: 2}).addTo(map);
+
+      selectedCoords = {lat, lng};
+      console.log("Выбран участок:", selectedCoords);
+  });
+
+  // ====== Кнопка анализа ======
+  document.getElementById('analyzeBtn').addEventListener('click', async () => {
+      if (!selectedCoords) {
+          alert("Выберите участок на карте!");
+          return;
+      }
+
+      // Очистка галереи и кнопок
+      const classButtons = document.getElementById('classButtons');
+      const resultGallery = document.getElementById('resultGallery');
+      const resultMessage = document.getElementById('resultMessage');
+      classButtons.innerHTML = "";
+      resultGallery.innerHTML = "";
+      resultMessage.textContent = "";
+
+      document.getElementById('loading').style.display = 'block';
+
+      try {
+          const response = await fetch("/analyze_square", {
+              method: "POST",
+              headers: {"Content-Type": "application/json"},
+              body: JSON.stringify(selectedCoords)
+          });
+          const data = await response.json();
+          document.getElementById('loading').style.display = 'none';
+
+          if (!data.success) {
+              resultMessage.textContent = data.message || "Ошибка анализа участка.";
+              return;
+          }
+
+          // ====== Галерея и кнопки ======
+          data.results.forEach((imgPath, index) => {
+              const parts = imgPath.split("/");
+              const filename = parts[parts.length - 1];
+              const className = index === 0 ? "Исходное фото" : filename.split(".")[0];
+
+              // --- кнопка класса ---
+              const btn = document.createElement("button");
+              btn.textContent = className;
+              btn.addEventListener("click", () => showClassImage(index));
+              if (index === 0) btn.classList.add("active");
+              classButtons.appendChild(btn);
+
+              // --- изображение в галерее ---
+              const img = document.createElement("img");
+              img.src = imgPath;
+              img.classList.add("result-image");
+              img.dataset.classIndex = index;
+              img.style.display = index === 0 ? "block" : "none";
+              img.style.maxWidth = "100%";
+              img.style.borderRadius = "8px";
+              img.style.marginTop = "10px";
+              resultGallery.appendChild(img);
+          });
+
+          resultMessage.textContent = "Участок проанализирован!";
+      } catch (err) {
+          document.getElementById('loading').style.display = 'none';
+          console.error(err);
+          resultMessage.textContent = "Произошла ошибка при анализе участка.";
+      }
+  });
+
+  // ====== Переключение изображений ======
+  function showClassImage(index) {
+      const images = document.querySelectorAll("#resultGallery img");
+      const buttons = document.querySelectorAll("#classButtons button");
+
+      images.forEach(img => img.style.display = img.dataset.classIndex == index ? "block" : "none");
+      buttons.forEach((btn, i) => i == index ? btn.classList.add("active") : btn.classList.remove("active"));
+  }
+</script>
+</body>
+</html>
