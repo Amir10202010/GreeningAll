@@ -1,1 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
 app/.venv
+
+# Environment
+.env
+.env.*
+
+# Runtime artifacts
+static/uploads/
+static/predicts/
+
+# OS
+.DS_Store
